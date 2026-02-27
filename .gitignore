@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.DS_Store
+.vite/
+.build/
+native/au-host/.build/
+*.log
