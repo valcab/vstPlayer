@@ -3,9 +3,9 @@
 Desktop shell for hosting virtual instruments with:
 
 - React + Vite frontend
-- shadcn-style UI components
+- Tailwind + shadcn-compatible UI components
 - Electron preload bridge
-- native macOS host stub for Audio Units and future VST3 support
+- native macOS host process for Audio Units and future VST3 support
 
 ## Why this architecture
 
@@ -24,50 +24,51 @@ Actual plugin hosting requires:
 This repository separates the problem into:
 
 1. `src/`: React UI and operator workflow
-2. `electron/`: desktop bridge and plugin discovery
-3. `native/au-host/`: Swift command bridge that will become the real AU host
+2. `electron/`: desktop bridge and stdio transport to the native host
+3. `native/au-host/`: Swift Audio Unit host process
 
 ## Current state
 
 Implemented now:
 
-- React/Vite app shell
-- shadcn-style component primitives
-- plugin browser UI
-- scan of standard macOS AU and VST3 folders
-- IPC contract for load, unload, and note trigger actions
+- React/Vite app shell with Tailwind
+- shadcn-compatible component primitives
+- Audio Unit scan via `AudioComponent` enumeration
+- real AU load/unload in a native `AVAudioEngine`
+- MIDI note trigger over Electron IPC and stdio
+- AU parameter discovery and host-driven parameter updates
+- native AU editor window hosting through AppKit/CoreAudioKit when the plugin exposes a view
+- scripts for native bootstrap and desktop dev startup
 
 Not implemented yet:
 
-- instantiating AU plugins
-- opening vendor plugin editors
-- CoreAudio render pipeline
 - VST3 SDK integration
 - parameter automation and transport sync
 
 ## Recommended implementation path
 
-1. Build the frontend:
+1. Install dependencies:
    - `npm install`
+2. Build the native AU bridge:
+   - `npm run bootstrap`
+3. Start the desktop app:
    - `npm run dev`
-2. Run the desktop shell:
-   - start Vite
-   - set `VITE_DEV_SERVER_URL=http://127.0.0.1:5173`
-   - run `npm run electron`
-3. Build the native AU bridge:
-   - `npm run native:au`
+4. Build for production:
+   - `npm run build`
 
 ## Native hosting notes
 
 ### Audio Units
 
-For AU instruments on macOS, the next concrete step is to replace the Swift stub with:
+The Swift bridge now:
 
-- `AVAudioEngine` or Core Audio graph setup
-- `AudioComponentFindNext` / `AVAudioUnit.instantiate`
-- render callback wiring
-- MIDI note on/off event dispatch
-- plugin view embedding in an `NSView`
+- enumerates `kAudioUnitType_MusicDevice` components
+- instantiates the selected AU with `AVAudioUnit.instantiate`
+- attaches it to an `AVAudioEngine`
+- starts CoreAudio playback
+- schedules MIDI note on/off messages through `scheduleMIDIEventBlock`
+- queries the AU parameter tree and exposes parameters to the React UI
+- requests a native AU view controller and opens it in an AppKit window when available
 
 ### VST3
 
@@ -81,9 +82,4 @@ That should be a separate module because:
 
 ## Suggested next milestone
 
-Replace the `loadPlugin` and `triggerNote` stubs with a native process bridge that:
-
-- launches `au-host-bridge`
-- sends JSON commands over stdio
-- loads one AU instrument
-- renders audio to the default output device
+Add parameter grouping, automation recording, and preset management so the host can move beyond raw AU parameter trees.

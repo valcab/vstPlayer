@@ -5,3 +5,4 @@ dist/
 .build/
 native/au-host/.build/
 *.log
+*.tsbuildinfo
